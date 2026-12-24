@@ -1,5 +1,6 @@
 """MiniMax-H3 video with sound through mlx-gen."""
 
+import contextlib
 import os
 import tempfile
 
@@ -47,6 +48,30 @@ def shift_of(sigmas):
     return round(level * (1 - position) / (position * (1 - level)), 2)
 
 
+@contextlib.contextmanager
+def streaming_or_nothing():
+    """The library goes on without streaming when an add-on needs the whole model. The app counts on it.
+
+    The library decides before it reads the transformer, so nothing large is in memory yet.
+    """
+    from mflux.models.minimax_h3.minimax_h3_initializer import MiniMaxH3Initializer
+
+    can_stream = MiniMaxH3Initializer._can_stream_blocks
+
+    def must_stream(model):
+        if not can_stream(model):
+            raise InputError(cannot_stream("MiniMax-H3 with one of these LoRAs", "leave that LoRA out"))
+
+        return True
+
+    MiniMaxH3Initializer._can_stream_blocks = staticmethod(must_stream)
+
+    try:
+        yield
+    finally:
+        MiniMaxH3Initializer._can_stream_blocks = staticmethod(can_stream)
+
+
 class Engine:
     def __init__(self, send):
         self.send = send
@@ -85,20 +110,16 @@ class Engine:
         mx.set_cache_limit(CACHE_LIMIT_BYTES)
         loras = self.loras
 
-        self.model = MiniMaxH3(
-            model_config=ModelConfig.minimax_h3(),
-            model_path=message["path"],
-            quantize=message.get("bits"),
-            lora_paths=[lora["path"] for lora in loras] or None,
-            lora_scales=[lora["scale"] for lora in loras] or None,
-            # Reads each block from disk at every step: slower by a few percent, a third of the memory.
-            stream_blocks=bool(message.get("stream")),
-        )
-
-        # The library goes on without streaming when an add-on needs the whole model. The app counts on it.
-        if message.get("stream") and not self.model.stream_blocks:
-            self.model = None
-            raise InputError(cannot_stream("MiniMax-H3 with one of these LoRAs", "leave that LoRA out"))
+        with streaming_or_nothing():
+            self.model = MiniMaxH3(
+                model_config=ModelConfig.minimax_h3(),
+                model_path=message["path"],
+                quantize=message.get("bits"),
+                lora_paths=[lora["path"] for lora in loras] or None,
+                lora_scales=[lora["scale"] for lora in loras] or None,
+                # Reads each block from disk at every step: slower by a few percent, a third of the memory.
+                stream_blocks=bool(message.get("stream")),
+            )
 
     def generate(self, message):
         if self.reference_path:

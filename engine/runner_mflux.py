@@ -195,7 +195,6 @@ class Engine:
 
     def prepare(self, is_edit):
         import mlx.core as mx
-        from mflux.models.common.config import ModelConfig
 
         if self.model is not None and self.is_edit == is_edit:
             return
@@ -203,6 +202,18 @@ class Engine:
         # Two copies would double the memory, so drop the old one first.
         self.model = None
         mx.clear_cache()
+
+        try:
+            self.build(is_edit)
+        except BaseException:
+            # The next run must not find half a model and draw with it.
+            self.model = None
+            mx.clear_cache()
+
+            raise
+
+    def build(self, is_edit):
+        from mflux.models.common.config import ModelConfig
 
         module, name = self.spec(is_edit)
         cls = getattr(importlib.import_module(f"mflux.models.{module}"), name)

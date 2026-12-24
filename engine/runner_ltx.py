@@ -1,5 +1,6 @@
 """LTX video with sound through ltx-2-mlx."""
 
+import contextlib
 import os
 import subprocess
 import tempfile
@@ -98,14 +99,27 @@ class FirstPassLoras:
         self.handles, self.others = [], []
         self.pipeline = None
 
-    def watch(self, pipeline, keep_others=False):
+    @contextlib.contextmanager
+    def watching(self, pipeline, keep_others=False):
+        """For one run. The library's module must not hold the pipeline, and its memory, after that."""
+        from ltx_pipelines_mlx.utils import _orchestration as parts
+
+        attach = parts.attach_pending_loras
+
+        try:
+            self.watch(pipeline, keep_others)
+            yield
+        finally:
+            parts.attach_pending_loras = attach
+            self.pipeline = None
+            self.handles.clear()
+            self.others.clear()
+
+    def watch(self, pipeline, keep_others):
         """The pipeline attaches all LoRAs in one call and forgets them. This keeps ours apart."""
         from ltx_pipelines_mlx.utils import _orchestration as parts
 
-        attach = getattr(parts, "attach_all_loras", parts.attach_pending_loras)
-        parts.attach_all_loras = attach
-        parts.attach_pending_loras = attach
-
+        attach = parts.attach_pending_loras
         self.pipeline = pipeline
 
         if not self.paths and not keep_others:
@@ -253,8 +267,6 @@ class Engine:
             os.environ["LTX2_VAE_DECODE_BUDGET_GB"] = "1000"
             pipeline.video_decoder = "diffusion"
 
-        first_pass_loras.watch(pipeline, keep_others=bool(detail))
-
         if loras:
             pipeline._pending_loras = [(lora["path"], lora["scale"]) for lora in loras]
 
@@ -264,16 +276,17 @@ class Engine:
             a2vid_two_stage.load_audio = load_track
             options = {"audio_path": audio}
 
-        pipeline.generate_and_save(
-            prompt=message["prompt"],
-            output_path=message["output"],
-            width=message["width"],
-            height=message["height"],
-            num_frames=frames,
-            frame_rate=FRAME_RATE,
-            seed=message["seed"],
-            images=anchors or None,
-            **options,
-        )
+        with first_pass_loras.watching(pipeline, keep_others=bool(detail)):
+            pipeline.generate_and_save(
+                prompt=message["prompt"],
+                output_path=message["output"],
+                width=message["width"],
+                height=message["height"],
+                num_frames=frames,
+                frame_rate=FRAME_RATE,
+                seed=message["seed"],
+                images=anchors or None,
+                **options,
+            )
 
         mx.clear_cache()

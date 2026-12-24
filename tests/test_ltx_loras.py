@@ -42,7 +42,7 @@ def test_a_streamed_model_keeps_only_the_loras_of_the_next_pass(library):
     loras = [{"path": "speed", "isFirstPass": True}, {"path": "style"}]
     pipeline = types.SimpleNamespace(dit=StreamingLTXModel("speed", "style"))
     first_pass = runner_ltx.FirstPassLoras(loras)
-    first_pass.watch(pipeline)
+    first_pass.watch(pipeline, keep_others=False)
 
     # Merged into the weights, it could not come off.
     assert pipeline.lora_mode == "unfused"
@@ -58,7 +58,7 @@ def test_a_model_in_memory_is_left_to_its_handles(library):
     pipeline = types.SimpleNamespace(dit=object())
     first_pass = runner_ltx.FirstPassLoras([{"path": "speed", "isFirstPass": True}])
     detached = []
-    first_pass.watch(pipeline)
+    first_pass.watch(pipeline, keep_others=False)
     first_pass.handles.append(types.SimpleNamespace(detach=lambda: detached.append("speed")))
     first_pass.remove()
 
