@@ -32,7 +32,7 @@ Measured in December 2026 with one hard scene: drawing the first three of six st
 
 macOS would swap instead, which is slower and wears the disk by writing. Reading does not. mflux has a streamer for the steps of three models, and `low_memory.py` uses it for the steps and the text encoder of every image model we tried. LTX-2.5 has its own for the drawing part, and `ltx_low_memory.py` adds the part that reads the prompt.
 
-Measured in December 2026 with 4-bit files on an M4 Max, as macOS counts memory:
+Measured on 24 December 2026 with 4-bit files on an M4 Max, as macOS counts memory (`phys_footprint` at its peak), one run each. The prompt was one short sentence, without LoRAs or other add-ons. Krea 2 with its variety LoRA and the other picture decoder took 5.5 GB.
 
 | Run                              | In memory | From the disk |
 | -------------------------------- | --------- | ------------- |
@@ -45,3 +45,5 @@ Measured in December 2026 with 4-bit files on an M4 Max, as macOS counts memory:
 | LTX-2.5, 2 seconds at 480p       | 18.5 GB   | 5.0 GB        |
 
 That Mac has 128 GB, so macOS kept the files in memory between the steps. On a small Mac every step reads them again, and a run takes longer than here. We have not measured how much.
+
+A large part that cannot stream ends the run with a message, because the app has planned with the small number. That happens with a LoRA that changes the weights themselves, and with weights in another form than the model uses.

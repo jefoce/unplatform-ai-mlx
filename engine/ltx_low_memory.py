@@ -29,6 +29,37 @@ def once(module):
     module.__class__ = Once
 
 
+def is_streamed(dit):
+    from ltx_core_mlx.loader.block_streaming import StreamingLTXModel
+
+    return isinstance(dit, StreamingLTXModel)
+
+
+def keep_loras(dit, is_kept):
+    """Takes LoRAs off a model that is read from the disk. It has them in a list, not attached to its layers."""
+    if not is_streamed(dit):
+        return
+
+    sources = object.__getattribute__(dit, "_lora_sources")
+    object.__setattr__(dit, "_lora_sources", [source for source in sources if is_kept(source._lora_path)])
+
+
+def add_lora(dit, path, scale):
+    """Puts a LoRA on a streamed model, beside its weights and not merged into them."""
+    from ltx_core_mlx.loader import LTXV_LORA_BLOCK_PREFIX, LTXV_LORA_COMFY_RENAMING_MAP
+    from ltx_core_mlx.loader.block_streaming import BlockLoraSource
+
+    source = BlockLoraSource(
+        path,
+        block_prefix=LTXV_LORA_BLOCK_PREFIX,
+        strength=scale,
+        sd_ops=LTXV_LORA_COMFY_RENAMING_MAP,
+        fuse=False,
+    )
+    sources = object.__getattribute__(dit, "_lora_sources")
+    object.__setattr__(dit, "_lora_sources", [*sources, source])
+
+
 def a_few_frames_at_a_time(encoder):
     """MLX needs many times the size of a clip to run one convolution over all of it. Slices give the same."""
     import mlx.core as mx

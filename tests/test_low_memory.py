@@ -77,3 +77,30 @@ def test_never_streams_weights_the_files_hold_in_another_precision(files):
     add("transformer/0.safetensors", {"blocks.0.q.weight": weight(4, 16)})
 
     assert low_memory.place_of("blocks.", [Layer({"q.weight": weight(4, 2)})], path) is None
+
+
+class Model:
+    def __init__(self, *names):
+        self.names = names
+        self.callbacks = types.SimpleNamespace(register=lambda _stage: None)
+
+        for name in names:
+            setattr(self, name, name)
+
+
+@pytest.mark.parametrize(
+    ("part", "stops"), [("transformer", True), ("text_encoder", True), ("small_projection", False)]
+)
+def test_a_large_part_that_cannot_stream_ends_the_run(files, monkeypatch, part, stops):
+    path, _add = files
+    sys.modules["mlx.core"].disable_compile = lambda: None
+    monkeypatch.setattr(low_memory, "parts_of", lambda model: model.names)
+    monkeypatch.setattr(low_memory, "stream", lambda name, _path, cycle: name != part)
+    monkeypatch.setattr(low_memory, "decode_in_strips", lambda _model: None)
+    model = Model("vae", "transformer", "text_encoder", "small_projection")
+
+    if stops:
+        with pytest.raises(low_memory.InputError, match="cannot be read from the SSD"):
+            low_memory.prepare(model, path)
+    else:
+        low_memory.prepare(model, path)

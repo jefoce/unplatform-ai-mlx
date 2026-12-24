@@ -96,6 +96,7 @@ class FirstPassLoras:
     def __init__(self, loras):
         self.paths = {lora["path"] for lora in loras if lora.get("isFirstPass")}
         self.handles, self.others = [], []
+        self.pipeline = None
 
     def watch(self, pipeline, keep_others=False):
         """The pipeline attaches all LoRAs in one call and forgets them. This keeps ours apart."""
@@ -104,6 +105,8 @@ class FirstPassLoras:
         attach = getattr(parts, "attach_all_loras", parts.attach_pending_loras)
         parts.attach_all_loras = attach
         parts.attach_pending_loras = attach
+
+        self.pipeline = pipeline
 
         if not self.paths and not keep_others:
             return
@@ -126,11 +129,14 @@ class FirstPassLoras:
         pipeline.lora_mode = "unfused"
 
     def remove(self):
+        ltx_low_memory.keep_loras(self.pipeline.dit, lambda path: path not in self.paths)
+
         while self.handles:
             self.handles.pop().detach()
 
     def remove_all(self):
         self.remove()
+        ltx_low_memory.keep_loras(self.pipeline.dit, lambda _path: False)
 
         while self.others:
             self.others.pop().detach()

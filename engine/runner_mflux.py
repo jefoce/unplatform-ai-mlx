@@ -224,6 +224,10 @@ class Engine:
             if extra["bake_lora"] and any(lora.get("minSigma") for lora in self.loras):
                 raise InputError("One of these LoRAs cannot be combined with the one for variety")
 
+        if self.streams and extra.get("bake_lora"):
+            # Its changes are merged into the weights, and the files do not have them.
+            raise InputError(low_memory.cannot_stream("The model with one of these LoRAs", "leave that LoRA out"))
+
         family = module.split(".")[0]
 
         with low_memory.NothingLoaded() if self.streams else contextlib.nullcontext():
@@ -238,8 +242,7 @@ class Engine:
         self.is_used = False
 
         if self.streams:
-            # A LoRA that changes the weights themselves is not in the files, so those layers stay in memory.
-            low_memory.prepare(self.model, self.path, streams_steps=not extra.get("bake_lora"))
+            low_memory.prepare(self.model, self.path)
 
     def lora_files(self, module):
         """The LoRA files with names this model's table knows."""

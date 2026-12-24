@@ -8,6 +8,8 @@ steps of three models. Here it runs every model, and the text encoder too, which
 import gc
 from pathlib import Path
 
+from inputs import InputError
+
 # Freed memory MLX keeps for the next layer. Enough for a few layers, and little beside them.
 CACHE_LIMIT_BYTES = 512 * 1024**2
 
@@ -34,14 +36,19 @@ class NothingLoaded:
         mx.eval = self.eval
 
 
-def prepare(model, path, streams_steps):
-    """`streams_steps`: also read the part that draws again in every step. Returns the parts that stream."""
+def cannot_stream(what, way_out):
+    return (
+        f"{what} cannot be read from the SSD while it runs, and there is too little memory for all of it. "
+        f"Close other apps, raise the memory limit in Settings > Engine, or {way_out}."
+    )
+
+
+def prepare(model, path):
+    """The app counts on a small run, so a large part that cannot stream ends it before the first step."""
     import mlx.core as mx
 
     # A compiled part runs as one piece, so its layers could not come one by one.
     mx.disable_compile()
-    streamed = []
-
     for name in parts_of(model):
         part = getattr(model, name)
 
@@ -49,14 +56,13 @@ def prepare(model, path, streams_steps):
             continue
 
         is_encoder = "encoder" in name
+        is_large = is_encoder or "transformer" in name
 
-        if (is_encoder or streams_steps) and stream(part, Path(path), cycle=not is_encoder):
-            streamed.append(name)
+        if not stream(part, Path(path), cycle=not is_encoder) and is_large:
+            raise InputError(cannot_stream("This model", "choose a smaller version"))
 
     decode_in_strips(model)
     model.callbacks.register(Stages(model))
-
-    return streamed
 
 
 def parts_of(model):

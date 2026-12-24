@@ -13,6 +13,7 @@ STEP_SEED_SHIFT = 30000
 def with_detail(base, lora, release_loras):
     """The pipeline with one more pass. `release_loras` takes the add-ons of the other passes off."""
     from ltx_core_mlx.utils.positions import compute_audio_positions, compute_video_positions
+    from ltx_low_memory import add_lora, is_streamed, keep_loras
     from ltx_pipelines_mlx import distilled
     from ltx_pipelines_mlx.scheduler import LTX_2_5_DISTILLED_SIGMAS
     from ltx_pipelines_mlx.utils._orchestration import attach_pending_loras
@@ -36,7 +37,13 @@ def with_detail(base, lora, release_loras):
 
         def redrawn(self, video, audio, seed):
             release_loras()
-            handle = attach_pending_loras(self.dit, [(lora["path"], lora["scale"])])
+            handle = None
+
+            if is_streamed(self.dit):
+                add_lora(self.dit, lora["path"], lora["scale"])
+            else:
+                handle = attach_pending_loras(self.dit, [(lora["path"], lora["scale"])])
+
             dims = tuple(video.shape[2:])
             tokens, _ = self.video_patchifier.patchify(video)
             sound, length = self.audio_patchifier.patchify(audio)
@@ -74,7 +81,11 @@ def with_detail(base, lora, release_loras):
                 ancestral=False,
                 noise_seed_offset=STEP_SEED_SHIFT,
             )
-            handle.detach()
+
+            if handle:
+                handle.detach()
+            else:
+                keep_loras(self.dit, lambda _path: False)
 
             return self.video_patchifier.unpatchify(result.video_latent[:, : tokens.shape[1]], dims)
 

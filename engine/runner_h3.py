@@ -3,6 +3,8 @@
 import os
 import tempfile
 
+from low_memory import cannot_stream
+
 from inputs import InputError, crop_to
 
 FRAME_RATE = 24
@@ -92,6 +94,11 @@ class Engine:
             # Reads each block from disk at every step: slower by a few percent, a third of the memory.
             stream_blocks=bool(message.get("stream")),
         )
+
+        # The library goes on without streaming when an add-on needs the whole model. The app counts on it.
+        if message.get("stream") and not self.model.stream_blocks:
+            self.model = None
+            raise InputError(cannot_stream("MiniMax-H3 with one of these LoRAs", "leave that LoRA out"))
 
     def generate(self, message):
         if self.reference_path:
