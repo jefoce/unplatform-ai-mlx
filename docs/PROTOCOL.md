@@ -1,0 +1,74 @@
+# Protocol
+
+One JSON message per line, UTF-8. The app writes to stdin and reads stdout. Log text goes to stderr and has no fixed form.
+
+Start: `worker.py mflux | ltx-2-mlx | mlx-gen`
+
+There is no version in the messages. The app pins one engine version, and both change together.
+
+## From the app
+
+### `load`
+
+| Field     | Type                    | Meaning                                                                |
+| --------- | ----------------------- | ---------------------------------------------------------------------- |
+| `path`    | string                  | Folder of the model files                                              |
+| `base`    | string                  | Original model, such as `black-forest-labs/FLUX.2-klein-4B`            |
+| `bits`    | number or null          | Reduce precision while loading                                         |
+| `stream`  | boolean                 | MiniMax-H3 only: read each block from disk at every step               |
+| `loras`   | list                    | See below, in the order they are applied                               |
+| `workDir` | string                  | Folder for renamed copies of LoRAs                                     |
+
+A LoRA has `path`, `scale`, `isFirstPass` (video: leave it out of the refine pass), `isRenoised` (add fresh noise after every step) and `role`:
+
+| `role`             | Used by    | Meaning                                                        |
+| ------------------ | ---------- | -------------------------------------------------------------- |
+| null               | all        | A plain LoRA                                                   |
+| `slots`            | LTX-2.5    | One slot per reference                                         |
+| `sheet`            | LTX-2.5    | All references on one sheet                                    |
+| `detail`           | LTX-2.5    | One more pass over the finished clip                           |
+| `reference-model`  | MiniMax-H3 | Not a LoRA: the transformer made for references                |
+| `reference-speed`  | MiniMax-H3 | Fewer steps with references                                    |
+| `reference-motion` | MiniMax-H3 | Steadier movement, only together with `draft`                  |
+
+### `generate`
+
+| Field            | Type            | Meaning                                                                  |
+| ---------------- | --------------- | ------------------------------------------------------------------------ |
+| `id`             | string          | Comes back in every answer                                               |
+| `prompt`         | string          |                                                                          |
+| `negativePrompt` | string or null  |                                                                          |
+| `width`, `height` | number         | Already aligned to what the model takes                                  |
+| `seed`           | number          |                                                                          |
+| `steps`          | number          |                                                                          |
+| `sigmas`         | list or null    | Noise levels to use instead of the model's own, down to 0                |
+| `draft`          | object or null  | MiniMax-H3 with references: `width`, `height` and `steps` of the small part |
+| `guidance`       | number or null  |                                                                          |
+| `scheduler`      | string or null  |                                                                          |
+| `stepCache`      | number or null  | Share of steps that reuse the step before                                |
+| `decoder`        | string or null  | LTX-2.5: `best` or `fast`                                                |
+| `enlarge`        | boolean         | Images: draw at half size, then redraw detail in tiles                   |
+| `seconds`        | number or null  | Length of a video                                                        |
+| `images`         | list of strings | Pictures to edit, or the start picture of a video                        |
+| `endImage`       | string or null  | LTX-2.5                                                                  |
+| `audio`          | string or null  | LTX-2.5: the track the clip follows                                      |
+| `references`     | list            | Video: `kind` (`image`, `video`, `audio`) and `path`, in the user's order |
+| `output`         | string          | File to write                                                            |
+
+Null means the runner leaves it to the library.
+
+## From the worker
+
+| Message    | Fields                       | When                                                             |
+| ---------- | ---------------------------- | ---------------------------------------------------------------- |
+| `ready`    |                              | The runtime is loaded                                            |
+| `loaded`   |                              | The model is loaded                                              |
+| `progress` | `id`, `step`, `total`        | `step` counts from 1. The last one is the saving                 |
+| `done`     | `id`, `peakBytes`            | The file is written                                              |
+| `error`    | `id` (null for `load`), `message` | The process goes on and takes the next message              |
+
+An error the user can fix starts with `Input: `. Any other one starts with the name of the Python error.
+
+## Stop
+
+There is no message for it. The app ends the process.

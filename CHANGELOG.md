@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0 - unreleased
+
+The first engine: image and video models on Macs with Apple Silicon, for Unplatform AI.
+
+### Added
+
+- **Images** through mflux 0.25.0: FLUX.1, FLUX.2 klein, FLUX.3 klein, Qwen Image and Qwen Image Edit, Krea 2, Ideogram 4, Z-Image, FIBO and more. Text to image, edits with references, LoRAs from Hugging Face and Civitai, and sizes up to 4K.
+- **LTX-2.5** through ltx-2-mlx 0.19.0: video with sound from text, a start and an end picture or an audio track, with references, a detail pass and two picture decoders.
+- **MiniMax-H3** through mlx-gen 0.41.1: video with sound from text or a start picture, and from up to 12 reference pictures, videos and sounds.
+- **Two sizes** for MiniMax-H3 with references: the first steps are drawn small, the rest at full size.
+- **One archive** with its own Python. It needs macOS 15 or newer and installs nothing on the system.
