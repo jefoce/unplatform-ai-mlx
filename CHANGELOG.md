@@ -12,4 +12,5 @@ The first engine: image and video models on Macs with Apple Silicon, for Unplatf
 - **Cleaner skin and fabric** for Krea 2 and Qwen-Image 2.1 with the Texture-Fix decoder, as an add-on.
 - **More variety** for Krea 2 with the SDA LoRA, which the engine switches off after the first steps.
 - **Two sizes** for MiniMax-H3 with references: the first steps are drawn small, the rest at full size.
+- **Macs with 8 or 16 GB.** When a model does not fit in memory, the engine reads its layers from the disk while it runs. Tried with ten image models, LTX-2.5 and MiniMax-H3 (without references).
 - **One archive** with its own Python. It needs macOS 15 or newer and installs nothing on the system.

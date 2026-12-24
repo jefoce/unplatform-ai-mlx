@@ -9,6 +9,8 @@
 import math
 from dataclasses import dataclass, field
 
+from ltx_low_memory import a_few_frames_at_a_time
+
 from inputs import InputError
 
 FRAME_RATE = 24
@@ -205,13 +207,22 @@ def with_references(base, references, load_track):
     class Pipeline(base):
         voices = None
         state = None
+        stepped = None
+
+        def read_picture(self, clip):
+            """Read whole, a still clip at full size takes 22 GB, more than drawing the result."""
+            if self.stepped is not self.vae_encoder:
+                a_few_frames_at_a_time(self.vae_encoder)
+                self.stepped = self.vae_encoder
+
+            return self.vae_encoder.encode(clip)
 
         def slot_guides(self, height, width):
             count, guides = len(references.images), []
 
             for index, path in enumerate(references.images):
                 clip = still_clip(on_white(path, width * 32, height * 32), STILL_FRAMES)
-                latent = self.vae_encoder.encode(clip)
+                latent = self.read_picture(clip)
                 mark = slot_mark(self.state, IMAGE_SLOTS, index + 1).astype(latent.dtype)
                 latent = latent + mark.reshape(1, -1, 1, 1, 1)
                 mx.eval(latent)
@@ -228,7 +239,7 @@ def with_references(base, references, load_track):
                 return self.slot_guides(height, width)
 
             sheet = sheet_of(references.images, width * 32, height * 32)
-            latent = self.vae_encoder.encode(still_clip(sheet, 8 * (frames - 1) + 1))
+            latent = self.read_picture(still_clip(sheet, 8 * (frames - 1) + 1))
             mx.eval(latent)
 
             return [guide(latent)]

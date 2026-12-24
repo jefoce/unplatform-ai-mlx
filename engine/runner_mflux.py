@@ -1,11 +1,14 @@
 """Image models through mflux."""
 
+import contextlib
 import importlib
 import inspect
 import math
 import os
 import re
 import tempfile
+
+import low_memory
 
 import krea_steps
 import lora_names
@@ -166,6 +169,9 @@ class Engine:
         self.decoder = None
         self.is_edit = None
         self.model = None
+        self.streams = False
+        self.is_used = False
+        self.tiles = False
         self.progress = Progress(send)
 
     def spec(self, is_edit):
@@ -220,7 +226,8 @@ class Engine:
 
         family = module.split(".")[0]
 
-        self.model = cls(model_path=self.path, model_config=config, **extra)
+        with low_memory.NothingLoaded() if self.streams else contextlib.nullcontext():
+            self.model = cls(model_path=self.path, model_config=config, **extra)
 
         if family == "krea2":
             krea_steps.prepare(krea_steps.early_loras(self.model.transformer, self.loras, scales))
@@ -228,6 +235,11 @@ class Engine:
         picture_decoder.prepare(self.model, family, self.decoder)
         self.model.callbacks.register(self.progress)
         self.is_edit = is_edit
+        self.is_used = False
+
+        if self.streams:
+            # A LoRA that changes the weights themselves is not in the files, so those layers stay in memory.
+            low_memory.prepare(self.model, self.path, streams_steps=not extra.get("bake_lora"))
 
     def lora_files(self, module):
         """The LoRA files with names this model's table knows."""
@@ -248,6 +260,7 @@ class Engine:
         self.decoder = next((file["path"] for file in files if file.get("role") == "decoder"), None)
         self.loras = [file for file in files if file.get("role") != "decoder"]
         self.work_dir = message.get("workDir")
+        self.streams = bool(message.get("stream"))
         self.prepare(self.base.lower() in EDIT_ONLY)
 
     def generate(self, message):
@@ -263,10 +276,11 @@ class Engine:
             raise InputError("This model needs a reference image")
 
         self.prepare(is_edit)
+        self.tiles = False
         steps = message["steps"]
         Sigmas.install()
         Sigmas.values = message.get("sigmas")
-        mx.set_cache_limit(CACHE_LIMIT_BYTES)
+        mx.set_cache_limit(low_memory.CACHE_LIMIT_BYTES if self.streams else CACHE_LIMIT_BYTES)
         mx.reset_peak_memory()
 
         options = {
@@ -293,6 +307,15 @@ class Engine:
         self.run(options, images).save(message["output"], format="PNG")
 
     def run(self, options, images):
+        if self.streams and self.is_used:
+            # Every part is gone after its turn, and comes back in a second or two.
+            self.model = None
+            self.prepare(self.is_edit)
+
+            if self.tiles:
+                self.tile_encoder()
+
+        self.is_used = True
         accepted = inspect.signature(self.model.generate_image).parameters
 
         if images and "image_paths" not in accepted:
@@ -329,6 +352,7 @@ class Engine:
 
         # Reference edits use another class, and tiles need the one that starts from an image.
         self.prepare(False)
+        self.tiles = True
         self.tile_encoder()
 
         total = np.zeros((height, width, 3), dtype=np.float32)

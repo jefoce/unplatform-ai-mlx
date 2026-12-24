@@ -27,3 +27,21 @@ The archive holds x264 and x265 under the GPL, through PyAV, so it needs a compa
 ## D7. Two sizes for MiniMax-H3 at 480p only
 
 Measured in December 2026 with one hard scene: drawing the first three of six steps small gave more natural faces and steadier objects at 832x480, together with a motion LoRA. At 1344x768 a blue glow showed around the person. The app decides when to use it.
+
+## Layers come from the disk when memory is short
+
+macOS would swap instead, which is slower and wears the disk by writing. Reading does not. mflux has a streamer for the steps of three models, and `low_memory.py` uses it for the steps and the text encoder of every image model we tried. LTX-2.5 has its own for the drawing part, and `ltx_low_memory.py` adds the part that reads the prompt.
+
+Measured in December 2026 with 4-bit files on an M4 Max, as macOS counts memory:
+
+| Run                              | In memory | From the disk |
+| -------------------------------- | --------- | ------------- |
+| FLUX.2 klein 4B, 1024 x 1024     | 7.5 GB    | 2.5 GB        |
+| Z-Image Turbo, 1024 x 1024       | 8.1 GB    | 2.4 GB        |
+| Qwen-Image 2.1 Turbo, 1024 x 1024 | 16.4 GB  | 4.2 GB        |
+| Krea 2 Turbo, 1024 x 1024        | 21.2 GB   | 4.5 GB        |
+| FLUX.1 dev, 1024 x 1024          | 21.4 GB   | 2.9 GB        |
+| Ideogram 4.6, 1024 x 1024        | 21.6 GB   | 4.0 GB        |
+| LTX-2.5, 2 seconds at 480p       | 18.5 GB   | 5.0 GB        |
+
+That Mac has 128 GB, so macOS kept the files in memory between the steps. On a small Mac every step reads them again, and a run takes longer than here. We have not measured how much.

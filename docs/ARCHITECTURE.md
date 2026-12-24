@@ -30,6 +30,8 @@ The app owns everything around a run: model downloads, the queue, memory checks,
 | `engine/h3_references.py` | Reads reference pictures, videos and sounds, and checks their limits                      |
 | `engine/h3_ref_weights.py`, `h3_ref_model.py` | The transformer made for references, and its pipeline                 |
 | `engine/h3_two_sizes.py` | First steps small, the rest at full size                                                   |
+| `engine/low_memory.py`     | Image models with layers from the disk                                                  |
+| `engine/ltx_low_memory.py` | The same for LTX-2.5                                                                    |
 | `requirements/`        | One lock file per runtime                                                                    |
 | `scripts/`             | Build, pack, manifest, notices and smoke test                                                |
 

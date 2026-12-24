@@ -19,7 +19,7 @@ There is no version in the messages. The app pins one engine version, and both c
 | `path`    | string                  | Folder of the model files                                              |
 | `base`    | string                  | Original model, such as `black-forest-labs/FLUX.2-klein-4B`            |
 | `bits`    | number or null          | Reduce precision while loading                                         |
-| `stream`  | boolean                 | MiniMax-H3 only: read each block from disk at every step               |
+| `stream`  | boolean                 | Read each layer from disk when it is due. Not for MiniMax-H3 with references |
 | `loras`   | list                    | See below, in the order they are applied                               |
 | `workDir` | string                  | Folder for renamed copies of LoRAs                                     |
 

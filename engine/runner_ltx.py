@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 import wave
 
+import ltx_low_memory
+
 import ltx_detail
 import ltx_references as refs
 from inputs import InputError
@@ -138,12 +140,17 @@ class Engine:
     def __init__(self, send):
         self.send = send
         self.path = None
+        self.streams = False
 
     def load(self, message):
         """The pipeline loads its parts one after the other during a run."""
         use_plain_pipes()
         self.path = message["path"]
         self.loras = message.get("loras") or []
+        self.streams = bool(message.get("stream"))
+
+        if self.streams:
+            ltx_low_memory.read_prompt_in_layers()
 
     def references_of(self, message):
         """The pictures and voices of the prompt, for the add-on that reads them."""
@@ -228,10 +235,12 @@ class Engine:
         # The video VAE works in groups of eight frames plus one.
         frames = round(message["seconds"] * FRAME_RATE / 8) * 8 + 1
 
-        pipeline = Pipeline(model_dir=self.path, low_memory=True)
+        pipeline = Pipeline(model_dir=self.path, low_memory=True, low_ram_streaming=self.streams)
 
         # Without a budget a decoder takes up to half of the Mac's memory, far more than the rest of the run.
-        os.environ["LTX2_VAE_DECODE_BUDGET_GB"] = FAST_DECODE_BUDGET_GB
+        os.environ["LTX2_VAE_DECODE_BUDGET_GB"] = (
+            ltx_low_memory.DECODE_BUDGET_GB if self.streams else FAST_DECODE_BUDGET_GB
+        )
 
         if message.get("decoder") == "best":
             # Finer hair and skin. In tiles it takes many times longer, so the app checked the memory before.
