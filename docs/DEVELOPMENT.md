@@ -35,6 +35,14 @@ bash scripts/smoke.sh dist/unplatform-ai-mlx-*.tar.gz
 2. Copy `engine-release.json` to `src/core/mlx/engine-release.json` in the app, and set `archiveUrl` to `null` there. The app then uses the local archive.
 3. Restart the app. It replaces an older engine by itself.
 
+## Check an image model
+
+```bash
+python3 scripts/prompts.py build/engine <folder of the model> krea/krea-2-turbo
+```
+
+It draws seven prompts in one process and fails when a picture is empty or the same prompt gives another picture. Run it for every image model you have after an update of mflux.
+
 ## Drive the worker by hand
 
 ```bash

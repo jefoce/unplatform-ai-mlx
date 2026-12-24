@@ -6,7 +6,9 @@ import math
 import os
 import re
 
+import krea_steps
 import lora_names
+import picture_decoder
 from inputs import InputError
 
 # Tiles of the second pass are about this large.
@@ -160,6 +162,7 @@ class Engine:
         self.base = None
         self.bits = None
         self.loras = []
+        self.decoder = None
         self.is_edit = None
         self.model = None
         self.progress = Progress(send)
@@ -209,7 +212,13 @@ class Engine:
             extra["lora_scales"] = [lora["scale"] for lora in self.loras]
             extra["bake_lora"] = any(map(lora_names.has_direct_changes, extra["lora_paths"]))
 
+        family = module.split(".")[0]
+
+        if family == "krea2":
+            krea_steps.pass_prompts()
+
         self.model = cls(model_path=self.path, model_config=config, **extra)
+        picture_decoder.prepare(self.model, family, self.decoder)
         self.model.callbacks.register(self.progress)
         self.is_edit = is_edit
 
@@ -228,7 +237,9 @@ class Engine:
         self.path = message["path"]
         self.base = message["base"]
         self.bits = message.get("bits")
-        self.loras = message.get("loras") or []
+        files = message.get("loras") or []
+        self.decoder = next((file["path"] for file in files if file.get("role") == "decoder"), None)
+        self.loras = [file for file in files if file.get("role") != "decoder"]
         self.work_dir = message.get("workDir")
         self.prepare(self.base.lower() in EDIT_ONLY)
 

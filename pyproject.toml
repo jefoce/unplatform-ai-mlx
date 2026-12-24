@@ -30,8 +30,8 @@ ignore = ["B905"]
 
 [tool.ruff.lint.isort]
 known-first-party = [
-  "h3_ref_model", "h3_ref_weights", "h3_references", "h3_two_sizes", "inputs", "lora_names", "ltx_detail",
-  "ltx_references", "manifest", "notices", "runner_h3", "runner_ltx", "runner_mflux",
+  "h3_ref_model", "h3_ref_weights", "h3_references", "h3_two_sizes", "inputs", "krea_steps", "lora_names", "ltx_detail",
+  "ltx_references", "manifest", "notices", "picture_decoder", "runner_h3", "runner_ltx", "runner_mflux",
 ]
 
 [tool.pytest.ini_options]

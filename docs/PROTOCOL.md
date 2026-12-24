@@ -30,6 +30,7 @@ A LoRA has `path`, `scale`, `isFirstPass` (video: leave it out of the refine pas
 | `reference-model`  | MiniMax-H3 | Not a LoRA: the transformer made for references                |
 | `reference-speed`  | MiniMax-H3 | Fewer steps with references                                    |
 | `reference-motion` | MiniMax-H3 | Steadier movement, only together with `draft`                  |
+| `decoder`          | Images     | Not a LoRA: another picture decoder for Krea 2 and Qwen-Image 2.1 |
 
 ### `generate`
 

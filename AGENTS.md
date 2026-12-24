@@ -9,7 +9,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest && shellche
 ```
 
 - When `requirements/`, `.python-version` or `scripts/` change: also build, pack and smoke test the archive. The commands are in DEVELOPMENT.md.
-- When a runner in `engine/` changes: also run one real model of that runtime. Tests never load a model, so they cannot show a broken picture.
+- When a runner in `engine/` changes: also run one real model of that runtime, with several prompts of different length in one process. Tests never load a model, so they cannot show a broken picture.
 - Look at the result. Check faces, hands, edges and movement at full size, not only that a file exists.
 - Report what was verified and what was not. Measured numbers say "measured", with the Mac, memory, model, size and steps. Guesses say "estimate".
 
@@ -71,7 +71,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest && shellche
 ## Quick map
 
 - Messages and process: `engine/worker.py`
-- Images: `engine/runner_mflux.py`, `engine/lora_names.py`
+- Images: `engine/runner_mflux.py`, `engine/lora_names.py`, `engine/picture_decoder.py`, `engine/krea_steps.py`
 - LTX-2.5: `engine/runner_ltx.py`, `engine/ltx_references.py`, `engine/ltx_detail.py`
 - MiniMax-H3: `engine/runner_h3.py`, `engine/h3_*.py`
 - Packages: `requirements/`
