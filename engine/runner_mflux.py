@@ -5,6 +5,7 @@ import inspect
 import math
 import os
 import re
+import tempfile
 
 import krea_steps
 import lora_names
@@ -250,9 +251,12 @@ class Engine:
         self.prepare(self.base.lower() in EDIT_ONLY)
 
     def generate(self, message):
+        with tempfile.TemporaryDirectory() as folder:
+            self.draw(message, fit_references(message.get("images") or [], self.base, folder))
+
+    def draw(self, message, images):
         import mlx.core as mx
 
-        images = fit_references(message.get("images") or [], self.base, message["output"])
         is_edit = bool(images) or self.base.lower() in EDIT_ONLY
 
         if is_edit and not images:
@@ -380,7 +384,7 @@ def known_name(base):
     return base
 
 
-def fit_references(paths, base, output):
+def fit_references(paths, base, folder):
     """Ideogram 4.6 has one budget for all its references. Share it, so none is refused."""
     from PIL import Image, ImageOps
 
@@ -393,7 +397,7 @@ def fit_references(paths, base, output):
     for index, path in enumerate(paths):
         image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
         scale = min(1.0, math.sqrt(limit / (image.width * image.height)))
-        target = f"{output}.reference-{index}.png"
+        target = os.path.join(folder, f"reference-{index}.png")
         image.resize((int(image.width * scale), int(image.height * scale)), Image.LANCZOS).save(target)
         fitted.append(target)
 

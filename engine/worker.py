@@ -1,6 +1,8 @@
 """Runs one MLX model for the app. One JSON message per line on stdin and stdout.
 
-Usage: worker.py mflux|ltx-2-mlx|mlx-gen
+Usage: worker.py mflux|ltx-2-mlx|mlx-gen [check]
+
+With check it loads every library, answers checked and ends.
 
 in:  {"type": "load", "path": "...", "base": "owner/model", "bits": null,
       "loras": [{"path": "...", "scale": 1.0, "role": null, "isRenoised": false}], "workDir": "..."}
@@ -8,7 +10,7 @@ in:  {"type": "generate", "id": "...", "prompt": "...", "width": 1024, "height":
       "steps": 4, "guidance": null, "negativePrompt": null, "scheduler": null, "stepCache": null,
       "decoder": null, "enlarge": false, "seconds": null, "images": [], "endImage": null, "audio": null,
       "references": [{"kind": "image", "path": "..."}], "output": "/path/out.png"}
-out: ready, loaded, progress, done, error
+out: ready, checked, loaded, progress, done, error
 
 The app cancels a run by ending this process, which also frees the memory.
 """
@@ -27,6 +29,13 @@ RUNTIMES = {
     "mflux": ("site-mflux", "runner_mflux"),
     "ltx-2-mlx": ("site-ltx", "runner_ltx"),
     "mlx-gen": ("site-mlxgen", "runner_h3"),
+}
+
+# A runner loads these late, with the first model, so "ready" does not show that one is missing.
+LIBRARIES = {
+    "mflux": ("mlx.core", "mflux", "cv2", "transformers"),
+    "ltx-2-mlx": ("mlx.core", "ltx_core_mlx", "ltx_pipelines_mlx", "transformers"),
+    "mlx-gen": ("mlx.core", "mflux.models.minimax_h3.variants.minimax_h3", "av"),
 }
 
 # Only the app downloads. A missing file must fail here, not fetch from the network.
@@ -68,6 +77,15 @@ def main():
     site, runner = RUNTIMES[sys.argv[1]]
     sys.path[:0] = [HERE, os.path.join(HERE, site)]
     engine = importlib.import_module(runner).Engine(send)
+
+    if sys.argv[2:] == ["check"]:
+        for library in LIBRARIES[sys.argv[1]]:
+            importlib.import_module(library)
+
+        send("checked")
+
+        return
+
     send("ready")
 
     for line in sys.stdin:

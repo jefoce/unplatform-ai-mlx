@@ -4,6 +4,10 @@ One JSON message per line, UTF-8. The app writes to stdin and reads stdout. Log 
 
 Start: `worker.py mflux | ltx-2-mlx | mlx-gen`
 
+The app sets `TMPDIR` to a folder it empties, because a run that is stopped cannot clean up.
+
+`worker.py <runtime> check` loads every library, answers `checked` and ends. It loads no model. The app runs it before a new engine replaces the old one.
+
 There is no version in the messages. The app pins one engine version, and both change together.
 
 ## From the app

@@ -1,5 +1,6 @@
 """The worker as the app drives it, with a runner that needs no model."""
 
+import ast
 import json
 import shutil
 import subprocess
@@ -79,3 +80,39 @@ def test_goes_on_after_a_bad_request(folder):
 
 def test_ends_when_the_app_closes_the_pipe(folder):
     assert talk(folder)[0] == [{"type": "ready"}]
+
+
+def check(folder):
+    command = [sys.executable, "-I", "-B", folder / "worker.py", "mflux", "check"]
+
+    return subprocess.run(command, input="", capture_output=True, text=True, timeout=30, check=False)
+
+
+def test_check_finds_a_missing_library(folder):
+    site = folder / "site-mflux"
+
+    for name in ("mflux", "cv2"):
+        (site / f"{name}.py").write_text("")
+
+    broken = check(folder)
+
+    assert broken.returncode != 0
+    assert broken.stdout == ""
+    assert "transformers" in broken.stderr
+
+    (site / "transformers.py").write_text("print('noise')")
+
+    assert check(folder).stdout == '{"type": "checked"}\n'
+
+
+def test_check_knows_every_runtime():
+    source = ast.parse((ENGINE / "worker.py").read_text())
+    tables = {}
+
+    for node in source.body:
+        name = ast.unparse(node.targets[0]) if isinstance(node, ast.Assign) else None
+
+        if name in ("RUNTIMES", "LIBRARIES"):
+            tables[name] = set(ast.literal_eval(node.value))
+
+    assert tables["RUNTIMES"] == tables["LIBRARIES"]
