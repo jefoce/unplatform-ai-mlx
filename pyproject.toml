@@ -1,0 +1,39 @@
+[project]
+name = "unplatform-ai-mlx"
+version = "0.1.0"
+description = "Runs image and video models on Apple Silicon for Unplatform AI."
+readme = "README.md"
+license = "AGPL-3.0-only"
+requires-python = ">=3.12"
+
+[project.urls]
+Repository = "https://github.com/jefoce/unplatform-ai-mlx"
+
+[dependency-groups]
+dev = ["pytest==9.0.2", "ruff==0.14.10"]
+
+# The engine is an archive, not a Python package.
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "SIM"]
+ignore = ["B905"]
+
+[tool.ruff.lint.per-file-ignores]
+# The text of a Markdown file.
+"scripts/notices.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+  "h3_ref_model", "h3_ref_weights", "h3_references", "h3_two_sizes", "inputs", "lora_names", "ltx_detail",
+  "ltx_references", "manifest", "notices", "runner_h3", "runner_ltx", "runner_mflux",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["engine", "scripts"]
+testpaths = ["tests"]
