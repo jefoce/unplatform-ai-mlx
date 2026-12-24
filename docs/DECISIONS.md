@@ -44,6 +44,8 @@ Measured on 24 December 2026 with 4-bit files on an M4 Max, as macOS counts memo
 | Ideogram 4.6, 1024 x 1024        | 21.6 GB   | 4.0 GB        |
 | LTX-2.5, 2 seconds at 480p       | 18.5 GB   | 5.0 GB        |
 
+Longer LTX-2.5 clips vary: the same 5 seconds at 480p took 4.8, 5.3 and 6.8 GB. The app plans with the highest.
+
 That Mac has 128 GB, so macOS kept the files in memory between the steps. On a small Mac every step reads them again, and a run takes longer than here. We have not measured how much.
 
 A large part that cannot stream ends the run with a message, because the app has planned with the small number. That happens with a LoRA that changes the weights themselves, and with weights in another form than the model uses.
