@@ -206,18 +206,24 @@ class Engine:
         if self.bits is not None:
             extra["quantize"] = self.bits
 
+        scales = krea_steps.marked(self.loras)
+
         # Kept as separate layers. Merged into reduced weights, a LoRA loses part of its effect.
         if self.loras and "lora_paths" in accepted:
             extra["lora_paths"] = self.lora_files(module)
-            extra["lora_scales"] = [lora["scale"] for lora in self.loras]
+            extra["lora_scales"] = scales
             extra["bake_lora"] = any(map(lora_names.has_direct_changes, extra["lora_paths"]))
+
+            if extra["bake_lora"] and any(lora.get("minSigma") for lora in self.loras):
+                raise InputError("One of these LoRAs cannot be combined with the one for variety")
 
         family = module.split(".")[0]
 
-        if family == "krea2":
-            krea_steps.pass_prompts()
-
         self.model = cls(model_path=self.path, model_config=config, **extra)
+
+        if family == "krea2":
+            krea_steps.prepare(krea_steps.early_loras(self.model.transformer, self.loras, scales))
+
         picture_decoder.prepare(self.model, family, self.decoder)
         self.model.callbacks.register(self.progress)
         self.is_edit = is_edit

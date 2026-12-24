@@ -19,7 +19,7 @@ There is no version in the messages. The app pins one engine version, and both c
 | `loras`   | list                    | See below, in the order they are applied                               |
 | `workDir` | string                  | Folder for renamed copies of LoRAs                                     |
 
-A LoRA has `path`, `scale`, `isFirstPass` (video: leave it out of the refine pass), `isRenoised` (add fresh noise after every step) and `role`:
+A LoRA has `path`, `scale`, `isFirstPass` (video: leave it out of the refine pass), `isRenoised` (add fresh noise after every step), `minSigma` (Krea 2: use it only while the noise level is at least this, or null) and `role`:
 
 | `role`             | Used by    | Meaning                                                        |
 | ------------------ | ---------- | -------------------------------------------------------------- |
