@@ -30,6 +30,8 @@ A LoRA has `path`, `scale`, `isFirstPass` (video: leave it out of the refine pas
 | null               | all        | A plain LoRA                                                   |
 | `slots`            | LTX-2.5    | One slot per reference                                         |
 | `sheet`            | LTX-2.5    | All references on one sheet                                    |
+| `edit`             | LTX-2.5    | One video and its changed first frame. The sound stays         |
+| `control`          | LTX-2.5    | One depth, pose or edge video, and a start picture if there is one |
 | `detail`           | LTX-2.5    | One more pass over the finished clip                           |
 | `reference-model`  | MiniMax-H3 | Not a LoRA: the transformer made for references                |
 | `reference-speed`  | MiniMax-H3 | Fewer steps with references                                    |

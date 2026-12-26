@@ -151,7 +151,7 @@ def tokens_of(latent):
     return latent.transpose(0, 2, 3, 4, 1).reshape(1, -1, latent.shape[1])
 
 
-def guide(latent, shift_frames=0):
+def guide(latent, *, shift_frames=0, downscale=1):
     """Clean tokens the model looks at while it draws. They never reach the clip."""
     import mlx.core as mx
     from ltx_core_mlx.conditioning.types.reference_video_cond import VideoConditionByReferenceLatent
@@ -160,7 +160,26 @@ def guide(latent, shift_frames=0):
     places = compute_video_positions(*latent.shape[2:], frame_rate=FRAME_RATE)
     places = places + mx.array([shift_frames / FRAME_RATE, 0.0, 0.0])
 
-    return VideoConditionByReferenceLatent(reference_latent=tokens_of(latent), reference_positions=places)
+    return VideoConditionByReferenceLatent(
+        reference_latent=tokens_of(latent), reference_positions=places, downscale_factor=downscale
+    )
+
+
+def in_one_pass(pipeline, options, images=None):
+    """Draws at the full size at once, for add-ons that were trained there. The first pass is the only one."""
+    size = (options["height"] * 2, options["width"] * 2, options["num_frames"])
+    kept = {name: options.get(name) for name in ("frame_rate", "seed", "negative_prompt", "nag")}
+    nothing = {
+        "stage1_steps": None,
+        "image": None,
+        "prompt_relay": None,
+        "generated_keyframes": 0,
+        "enable_teacache": False,
+    }
+    stage1, *_ = pipeline._stage1(options["prompt"], *size, images=images, **kept, **nothing)
+    video = pipeline.video_patchifier.unpatchify(stage1.video_tokens, stage1.latent_dims)
+
+    return video, pipeline.audio_patchifier.unpatchify(stage1.audio_tokens)
 
 
 def voice_guides(pipeline, references, state, load_track):
@@ -275,20 +294,7 @@ def with_references(base, references, load_track):
             if references.mode == "slots":
                 return super().generate_two_stage(**options)
 
-            # Ingredients was trained at the full size, so the first pass is the only one.
-            size = (options["height"] * 2, options["width"] * 2, options["num_frames"])
-            kept = {name: options.get(name) for name in ("frame_rate", "seed", "negative_prompt", "nag")}
-            nothing = {
-                "stage1_steps": None,
-                "image": None,
-                "images": None,
-                "prompt_relay": None,
-                "generated_keyframes": 0,
-                "enable_teacache": False,
-            }
-            stage1, *_ = self._stage1(options["prompt"], *size, **kept, **nothing)
-            video = self.video_patchifier.unpatchify(stage1.video_tokens, stage1.latent_dims)
-
-            return video, self.audio_patchifier.unpatchify(stage1.audio_tokens)
+            # Ingredients was trained at the full size.
+            return in_one_pass(self, options)
 
     return Pipeline

@@ -5,6 +5,11 @@
 ### Added
 
 - **LoRAs for Ideogram 4.6**, in the format of diffusers, ComfyUI and kohya.
+- **Videos as references for LTX-2.5.** LTX-Ripple carries a changed first frame through a video and keeps its sound. Union Control makes a clip that follows a depth, pose or edge video.
+
+### Fixed
+
+- A WAV file at 48 kHz in stereo failed as the audio track of an LTX-2.5 clip, after the whole clip was drawn.
 
 ## 0.1.0 - 2026-12-24
 

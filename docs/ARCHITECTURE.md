@@ -27,6 +27,7 @@ The app owns everything around a run: model downloads, the queue, memory checks,
 | `engine/picture_decoder.py` | Swaps the picture decoder, and decodes Krea 2 in tiles to save memory                  |
 | `engine/runner_ltx.py` | LTX-2.5: start and end picture, audio track, LoRAs for the first pass, the choice of decoder |
 | `engine/ltx_references.py`, `ltx_detail.py` | Reference pictures and voices, and the detail pass                      |
+| `engine/ltx_guides.py` | A video that guides the clip: a changed first frame, or a depth, pose or edge video         |
 | `engine/runner_h3.py`  | MiniMax-H3 from text or a start picture, and the entry for references                        |
 | `engine/h3_references.py` | Reads reference pictures, videos and sounds, and checks their limits                      |
 | `engine/h3_ref_weights.py`, `h3_ref_model.py` | The transformer made for references, and its pipeline                 |

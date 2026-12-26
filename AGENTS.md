@@ -72,7 +72,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest && shellche
 
 - Messages and process: `engine/worker.py`
 - Images: `engine/runner_mflux.py`, `engine/lora_names.py`, `engine/ideogram_loras.py`, `engine/picture_decoder.py`, `engine/krea_steps.py`
-- LTX-2.5: `engine/runner_ltx.py`, `engine/ltx_references.py`, `engine/ltx_detail.py`
+- LTX-2.5: `engine/runner_ltx.py`, `engine/ltx_references.py`, `engine/ltx_guides.py`, `engine/ltx_detail.py`
 - MiniMax-H3: `engine/runner_h3.py`, `engine/h3_*.py`
 - Packages: `requirements/`
 - Build, pack, smoke test, notices, manifest: `scripts/`
