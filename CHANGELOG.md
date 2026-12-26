@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - unreleased
+
+### Added
+
+- **LoRAs for Ideogram 4.6**, in the format of diffusers, ComfyUI and kohya.
+
 ## 0.1.0 - 2026-12-24
 
 The first engine: image and video models on Macs with Apple Silicon, for Unplatform AI.
