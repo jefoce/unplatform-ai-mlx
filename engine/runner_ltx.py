@@ -331,7 +331,7 @@ class Engine:
                 output_path=message["output"],
                 width=message["width"],
                 height=message["height"],
-                num_frames=frames_in(message["seconds"]),
+                num_frames=len(guide.frames) if guide else frames_in(message["seconds"]),
                 frame_rate=FRAME_RATE,
                 seed=message["seed"],
                 images=anchors or None,

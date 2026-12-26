@@ -62,7 +62,7 @@ def run_ffmpeg(arguments):
 
 
 def frames_of(path, *, count, width, height):
-    """The first `count` frames at the rate of the clip, filling its shape: (frames, height, width, 3)."""
+    """Up to `count` frames at the rate of the clip, filling its shape: (frames, height, width, 3)."""
     import numpy as np
 
     fill = f"fps={FRAME_RATE},scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
@@ -74,9 +74,7 @@ def frames_of(path, *, count, width, height):
     if result.returncode != 0 or found == 0:
         raise InputError("The reference video could not be read. Try an MP4 file.")
 
-    frames = np.frombuffer(result.stdout[: found * size], dtype=np.uint8).reshape(found, height, width, 3)
-
-    return held(frames, count)
+    return np.frombuffer(result.stdout[: found * size], dtype=np.uint8).reshape(found, height, width, 3)
 
 
 def held(frames, count):
@@ -90,7 +88,12 @@ def held(frames, count):
 
         raise InputError(f"The reference video ends after {seconds} seconds. Choose a clip that is not longer.")
 
-    return np.concatenate([frames, np.repeat(frames[-1:], max(missing, 0), axis=0)])
+    return np.concatenate([frames[:count], np.repeat(frames[-1:], max(missing, 0), axis=0)])
+
+
+def length_of(found, count):
+    """An edit is as long as its video, on the grid of the model: groups of eight frames plus one."""
+    return min(count, max(1, round((found - 1) / 8)) * 8 + 1)
 
 
 def edited(frames, picture):
@@ -126,10 +129,12 @@ def scale_of(path):
 def read(guide, *, width, height, count):
     """Before the model loads, so a file that does not fit ends the run at once."""
     guide.scale = scale_of(guide.path)
-    guide.frames = frames_of(guide.video, count=count, width=width // guide.scale, height=height // guide.scale)
+    frames = frames_of(guide.video, count=count, width=width // guide.scale, height=height // guide.scale)
 
     if guide.mode == "edit":
-        guide.frames = edited(guide.frames, guide.picture)
+        guide.frames = edited(held(frames, length_of(len(frames), count)), guide.picture)
+    else:
+        guide.frames = held(frames, count)
 
 
 def with_guide(base, guide):
