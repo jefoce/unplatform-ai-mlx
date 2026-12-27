@@ -9,6 +9,7 @@ the size of the clip, which fits the grid of the model only there.
 """
 
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 
@@ -109,12 +110,29 @@ def edited(frames, picture):
     return np.concatenate([np.asarray(first)[None], frames[:-1]])
 
 
+def has_sound(path):
+    """ffmpeg lists the streams of a file, and then fails because it was given nothing to write."""
+    listed = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-i", str(path)], capture_output=True, timeout=60)
+
+    return re.search(rb"Stream #\d+:\d+.*: Audio:", listed.stderr) is not None
+
+
 def sound_of(path, folder):
     """The sound of a video as a WAV file, or None when it has none."""
+    if not has_sound(path):
+        return None
+
     track = os.path.join(folder, "sound.wav")
     result = run_ffmpeg(["-i", str(path), "-map", "0:a:0", "-c:a", "pcm_s16le", "-f", "wav", track])
 
-    return track if result.returncode == 0 and os.path.getsize(track) > 1024 else None
+    # Without this the clip would get a made-up sound, and nobody would know why.
+    if result.returncode != 0:
+        raise InputError(
+            "The sound of the video could not be read. Try an MP4 file with AAC sound, or one without sound."
+        )
+
+    # A header and next to nothing after it.
+    return track if os.path.getsize(track) > 1024 else None
 
 
 def scale_of(path):
