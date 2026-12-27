@@ -9,6 +9,7 @@ import wave
 import ltx_low_memory
 
 import ltx_detail
+import ltx_guides
 import ltx_references as refs
 from inputs import InputError
 
@@ -34,8 +35,14 @@ def load_track(path, target_sample_rate=16000, start_time=0.0, max_duration=None
 
     with tempfile.TemporaryDirectory() as folder:
         plain = os.path.join(folder, "track.wav")
-        sound = ["-f", "WAVE", "-d", f"LEI16@{target_sample_rate}", "-c", str(channels), "--mix"]
-        result = subprocess.run([AFCONVERT, *sound, str(path), plain], capture_output=True, timeout=120)
+        sound = ["-f", "WAVE", "-d", f"LEI16@{target_sample_rate}", "-c", str(channels)]
+
+        # It refuses to mix a track that is in this form already, such as a WAV at 48 kHz in stereo.
+        for mix in (["--mix"], []):
+            result = subprocess.run([AFCONVERT, *sound, *mix, str(path), plain], capture_output=True, timeout=120)
+
+            if result.returncode == 0:
+                break
 
         if result.returncode != 0:
             raise InputError("The audio track could not be read. Try a WAV or MP3 file.")
@@ -79,6 +86,11 @@ SAVE_STEPS = 2
 
 # The detail pass draws the whole clip again.
 DETAIL_STEPS = 8
+
+
+def frames_in(seconds):
+    """The video VAE works in groups of eight frames plus one."""
+    return round(seconds * FRAME_RATE / 8) * 8 + 1
 
 
 def first_pass(sigmas):
@@ -172,16 +184,33 @@ class Engine:
         if self.streams:
             ltx_low_memory.read_prompt_in_layers()
 
+    def reference_add_on(self):
+        roles = ("slots", "sheet", *ltx_guides.MODES)
+
+        return next((lora for lora in self.loras if lora.get("role") in roles), None)
+
+    def guide_of(self, message):
+        """The video that leads the clip, for an add-on that follows one."""
+        files, add_on = message.get("references") or [], self.reference_add_on()
+
+        if not files or add_on is None or add_on["role"] not in ltx_guides.MODES:
+            return None
+
+        return ltx_guides.guide_of(add_on, files)
+
     def references_of(self, message):
         """The pictures and voices of the prompt, for the add-on that reads them."""
         files = message.get("references") or []
-        add_on = next((lora for lora in self.loras if lora.get("role") in ("slots", "sheet")), None)
+        add_on = self.reference_add_on()
 
         if not files:
             return refs.References()
 
         if add_on is None:
-            raise InputError("LTX-2.5 needs an add-on for reference pictures. Choose one in the model settings.")
+            raise InputError("LTX-2.5 needs an add-on for references. Choose one in the model settings.")
+
+        if any(file["kind"] == "video" for file in files):
+            raise InputError("This add-on takes no reference videos. Choose another one in the model settings.")
 
         def paths(kind):
             return [file["path"] for file in files if file["kind"] == kind]
@@ -189,6 +218,21 @@ class Engine:
         return refs.References(add_on["role"], add_on["path"], paths("image"), paths("audio"))
 
     def generate(self, message):
+        guide = self.guide_of(message)
+
+        if guide:
+            size = {"width": message["width"], "height": message["height"]}
+            ltx_guides.read(guide, **size, count=frames_in(message["seconds"]))
+
+        with tempfile.TemporaryDirectory() as folder:
+            if guide and guide.mode == "edit":
+                # The clip keeps the sound of the video it changes.
+                sound = ltx_guides.sound_of(guide.video, folder)
+                message = {**message, "audio": sound, "prompt": f"{ltx_guides.EDIT_PROMPT} {message['prompt']}"}
+
+            self.draw(message, guide)
+
+    def draw(self, message, guide):
         import mlx.core as mx
         from ltx_core_mlx.guidance.nag import NAGConfig
         from ltx_pipelines_mlx import a2vid_two_stage
@@ -210,14 +254,17 @@ class Engine:
             guidance = {"negative_prompt": message["negativePrompt"], "nag": NAGConfig()}
 
         base = A2VidDistilledPipeline if audio else DistilledPipeline
-        references = self.references_of(message)
+        references = refs.References() if guide else self.references_of(message)
+
+        if guide:
+            base = ltx_guides.with_guide(base, guide)
 
         if references.images:
             refs.check(references)
             base = refs.with_references(base, references, load_track)
 
-        # A sheet of references is drawn at the full size, in one pass.
-        drawing_steps = first_steps + (0 if references.mode == "sheet" else REFINE_STEPS)
+        # A sheet of references and a guide are drawn at the full size, in one pass.
+        drawing_steps = first_steps + (0 if guide or references.mode == "sheet" else REFINE_STEPS)
         total = drawing_steps + SAVE_STEPS
 
         if detail:
@@ -247,13 +294,15 @@ class Engine:
                 return on_step
 
         mx.reset_peak_memory()
-        anchors = [ImageConditioningInput.at(path, 0, 1.0) for path in message.get("images") or []]
+        starts = message.get("images") or []
+
+        if guide and guide.mode == "control" and guide.picture:
+            starts = [guide.picture]
+
+        anchors = [ImageConditioningInput.at(path, 0, 1.0) for path in starts]
 
         if message.get("endImage"):
             anchors.append(ImageConditioningInput.last(message["endImage"], 1.0))
-
-        # The video VAE works in groups of eight frames plus one.
-        frames = round(message["seconds"] * FRAME_RATE / 8) * 8 + 1
 
         pipeline = Pipeline(model_dir=self.path, low_memory=True, low_ram_streaming=self.streams)
 
@@ -282,7 +331,7 @@ class Engine:
                 output_path=message["output"],
                 width=message["width"],
                 height=message["height"],
-                num_frames=frames,
+                num_frames=len(guide.frames) if guide else frames_in(message["seconds"]),
                 frame_rate=FRAME_RATE,
                 seed=message["seed"],
                 images=anchors or None,

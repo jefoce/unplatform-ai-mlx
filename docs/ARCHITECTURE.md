@@ -22,10 +22,12 @@ The app owns everything around a run: model downloads, the queue, memory checks,
 | `engine/inputs.py`     | `InputError`, the error a user can fix, and cropping a picture to a clip                     |
 | `engine/runner_mflux.py` | All image models: loading, LoRAs, references, noise levels, and enlarging in tiles         |
 | `engine/lora_names.py` | Renames LoRA tensors to what mflux knows                                                     |
+| `engine/ideogram_loras.py` | Loads LoRAs for Ideogram 4.6, which mflux cannot                                         |
 | `engine/krea_steps.py` | Keeps Krea 2 from drawing black pictures after a change of prompt, and ends early LoRAs    |
 | `engine/picture_decoder.py` | Swaps the picture decoder, and decodes Krea 2 in tiles to save memory                  |
 | `engine/runner_ltx.py` | LTX-2.5: start and end picture, audio track, LoRAs for the first pass, the choice of decoder |
 | `engine/ltx_references.py`, `ltx_detail.py` | Reference pictures and voices, and the detail pass                      |
+| `engine/ltx_guides.py` | A video that guides the clip: a changed first frame, or a depth, pose or edge video         |
 | `engine/runner_h3.py`  | MiniMax-H3 from text or a start picture, and the entry for references                        |
 | `engine/h3_references.py` | Reads reference pictures, videos and sounds, and checks their limits                      |
 | `engine/h3_ref_weights.py`, `h3_ref_model.py` | The transformer made for references, and its pipeline                 |

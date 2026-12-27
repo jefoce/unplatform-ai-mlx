@@ -10,6 +10,7 @@ import tempfile
 
 import low_memory
 
+import ideogram_loras
 import krea_steps
 import lora_names
 import picture_decoder
@@ -244,6 +245,9 @@ class Engine:
         with low_memory.NothingLoaded() if self.streams else contextlib.nullcontext():
             self.model = cls(model_path=self.path, model_config=config, **extra)
 
+            if self.loras and family == "ideogram4_6":
+                ideogram_loras.apply(self.model, paths=self.lora_files(module), scales=scales)
+
         if family == "krea2":
             krea_steps.prepare(krea_steps.early_loras(self.model.transformer, self.loras, scales))
 
@@ -258,13 +262,20 @@ class Engine:
     def lora_files(self, module):
         """The LoRA files with names this model's table knows."""
         family = module.split(".")[0]
+
+        if family == "ideogram4_6":
+            return self.readable_loras(ideogram_loras.targets())
+
         lora_names.add_qwen_modulation()
         folder = importlib.import_module(f"mflux.models.{family}.weights").__path__[0]
         table = next(name[:-3] for name in os.listdir(folder) if name.endswith("_lora_mapping.py"))
         names = vars(importlib.import_module(f"mflux.models.{family}.weights.{table}"))
         mapping = next(names[name] for name in names if re.fullmatch(r"\w+LoRAMapping", name))
 
-        return [lora_names.readable(lora["path"], mapping.get_mapping(), self.work_dir) for lora in self.loras]
+        return self.readable_loras(mapping.get_mapping())
+
+    def readable_loras(self, targets):
+        return [lora_names.readable(lora["path"], targets, self.work_dir) for lora in self.loras]
 
     def load(self, message):
         self.path = message["path"]
