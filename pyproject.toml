@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 Repository = "https://github.com/jefoce/unplatform-ai-mlx"
 
 [dependency-groups]
-dev = ["pytest==9.0.2", "ruff==0.14.10"]
+dev = ["pytest==9.0.3", "ruff==0.14.10"]
 
 # The engine is an archive, not a Python package.
 [tool.uv]
